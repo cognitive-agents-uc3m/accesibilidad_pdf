@@ -550,12 +550,15 @@ async def convertir(
         html = _insertar_indice(_limpiar_html(response.text or ""))
         log.info("✓ HTML generado — %d chars", len(html))
 
-        await asyncio.to_thread(
+        historial_id = await asyncio.to_thread(
             _guardar_conversion_gcs,
             asignatura, asig["nombre"], nombre_archivo, modelo, user["email"], html,
         )
 
-        return JSONResponse({"html": html, "asignatura": asignatura, "nombre": asig["nombre"]})
+        return JSONResponse({
+            "html": html, "asignatura": asignatura, "nombre": asig["nombre"],
+            "historial_id": historial_id,
+        })
 
     except HTTPException:
         raise
@@ -614,9 +617,10 @@ async def auditar_accesibilidad(
 def _guardar_conversion_gcs(
     asignatura: str, nombre_asig: str, pdf_nombre: str,
     modelo: str, usuario: str, html: str,
-) -> None:
+) -> str | None:
+    """Guarda la conversión en GCS y devuelve su id (None si no se pudo guardar)."""
     if not GCS_BUCKET:
-        return
+        return None
     try:
         item_id = _uuid.uuid4().hex[:12]
         fecha = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -632,8 +636,10 @@ def _guardar_conversion_gcs(
             html, content_type="text/html; charset=utf-8"
         )
         log.info("Guardado en GCS: %s/%s", asignatura, item_id)
+        return item_id
     except Exception as exc:
         log.warning("Error guardando en GCS: %s", exc)
+        return None
 
 
 @app.get("/api/historial")
@@ -688,6 +694,50 @@ async def eliminar_historial(
         return JSONResponse({"ok": True})
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+_RE_ID_HISTORIAL = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+@app.put("/api/historial/{asignatura}/{item_id}")
+async def actualizar_html_historial(
+    asignatura: str, item_id: str,
+    html: str = Form(...),
+    user: dict = Depends(sesion_activa),
+):
+    """Sustituye el HTML de una conversión del historial por su versión editada."""
+    if not GCS_BUCKET:
+        raise HTTPException(status_code=404, detail="Historial no configurado")
+    if not (_RE_ID_HISTORIAL.match(asignatura) and _RE_ID_HISTORIAL.match(item_id)):
+        raise HTTPException(status_code=400, detail="Identificador no válido")
+    if not html.strip():
+        raise HTTPException(status_code=400, detail="El HTML está vacío.")
+
+    def _actualizar() -> bool:
+        bucket = _gcs.Client().bucket(GCS_BUCKET)
+        meta_blob = bucket.blob(f"meta/{asignatura}/{item_id}.json")
+        if not meta_blob.exists():
+            return False
+        bucket.blob(f"html/{asignatura}/{item_id}.html").upload_from_string(
+            html, content_type="text/html; charset=utf-8"
+        )
+        meta = json.loads(meta_blob.download_as_text())
+        meta["editado"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        meta["editado_por"] = user["email"]
+        meta_blob.upload_from_string(
+            json.dumps(meta, ensure_ascii=False), content_type="application/json"
+        )
+        return True
+
+    try:
+        encontrado = await asyncio.to_thread(_actualizar)
+    except Exception as exc:
+        log.warning("Error actualizando en GCS %s/%s: %s", asignatura, item_id, exc)
+        raise HTTPException(status_code=500, detail="No se pudo guardar en el historial.") from exc
+    if not encontrado:
+        raise HTTPException(status_code=404, detail="Documento no encontrado en el historial.")
+    log.info("✎ Editado en GCS: %s/%s por %s", asignatura, item_id, user["email"])
+    return JSONResponse({"ok": True})
 
 
 @app.get("/api/historial/{asignatura}/{item_id}")

@@ -394,11 +394,14 @@ form.addEventListener('submit', async e => {
       return;
     }
 
+    if (editando) salirModoEdicion();
+    mostrarEstadoEdicion('');
     htmlActual = data.html;
+    asignaturaResultado = data.asignatura;
+    historialIdActual = data.historial_id || null;
     nombreResultado.textContent = data.nombre;
 
-    const blob = new Blob([data.html], { type: 'text/html' });
-    iframePreview.src = URL.createObjectURL(blob);
+    cargarEnPreview(data.html);
     textareaHtml.value = data.html;
     mostrarPanel('resultado');
 
@@ -493,6 +496,11 @@ document.getElementById('btn-auditar').addEventListener('click', async () => {
 });
 
 document.getElementById('btn-nueva-conversion').addEventListener('click', () => {
+  if (editando) {
+    if (hayCambiosSinGuardar() && !confirm('Hay cambios sin guardar en el documento. ¿Descartarlos?')) return;
+    salirModoEdicion();
+  }
+  mostrarEstadoEdicion('');
   form.reset();
   archivoElegido.hidden = true;
   asignaturaElegida.hidden = true;
@@ -511,6 +519,7 @@ const TABS = [
 ];
 
 function activarTab(idTab) {
+  sincronizarEdicion(idTab);
   TABS.forEach(({ tab, panel }) => {
     const esActiva = tab === idTab;
     document.getElementById(tab).classList.toggle('activa', esActiva);
@@ -521,6 +530,186 @@ function activarTab(idTab) {
 
 TABS.forEach(({ tab }) => {
   document.getElementById(tab).addEventListener('click', () => activarTab(tab));
+});
+
+/* ── Edición del resultado ────────────────────────────────────────────────── */
+// El documento se puede editar de dos formas: escribiendo sobre la vista previa
+// (designMode del iframe) o cambiando el código en la pestaña HTML. Los cambios
+// se pasan de una a otra al cambiar de pestaña y solo se aplican a htmlActual
+// (lo que se descarga, copia y audita) al pulsar «Guardar cambios».
+const btnEditar           = document.getElementById('btn-editar');
+const btnGuardarEdicion   = document.getElementById('btn-guardar-edicion');
+const btnCancelarEdicion  = document.getElementById('btn-cancelar-edicion');
+const avisoEdicion        = document.getElementById('aviso-edicion');
+const estadoEdicion       = document.getElementById('estado-edicion');
+const BOTONES_BLOQUEADOS_EN_EDICION = ['btn-descargar', 'btn-copiar', 'btn-auditar'];
+
+let asignaturaResultado = null;
+let historialIdActual = null;
+let editando = false;
+let borradorEdicion = '';     // última versión sincronizada entre vista previa y código
+let origenCambios = null;     // 'visual' | 'codigo' | null: dónde hay cambios aún no sincronizados
+let urlPreviewActual = null;
+
+function cargarEnPreview(html) {
+  if (urlPreviewActual) URL.revokeObjectURL(urlPreviewActual);
+  urlPreviewActual = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  iframePreview.src = urlPreviewActual;
+}
+
+function serializarPreview() {
+  const doc = iframePreview.contentDocument;
+  if (!doc || !doc.documentElement) return borradorEdicion;
+  const doctype = doc.doctype ? `<!DOCTYPE ${doc.doctype.name}>\n` : '';
+  return doctype + doc.documentElement.outerHTML;
+}
+
+function activarEdicionVisual() {
+  const doc = iframePreview.contentDocument;
+  if (!doc) return;
+  doc.designMode = 'on';
+  try { doc.execCommand('defaultParagraphSeparator', false, 'p'); } catch (_) { /* no soportado */ }
+}
+
+iframePreview.addEventListener('load', () => {
+  const doc = iframePreview.contentDocument;
+  if (!doc) return;
+  doc.addEventListener('dblclick', () => {
+    if (!editando && estadoPanel === 'resultado') entrarModoEdicion();
+  });
+  doc.addEventListener('input', () => { if (editando) origenCambios = 'visual'; });
+  // Al pegar se inserta solo texto: evita arrastrar estilos inline de otras páginas.
+  doc.addEventListener('paste', e => {
+    if (!editando) return;
+    e.preventDefault();
+    doc.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+  });
+  if (editando) activarEdicionVisual();
+});
+
+textareaHtml.addEventListener('input', () => { if (editando) origenCambios = 'codigo'; });
+
+function htmlEditado() {
+  if (origenCambios === 'codigo') return textareaHtml.value;
+  if (origenCambios === 'visual') return serializarPreview();
+  return borradorEdicion;
+}
+
+function hayCambiosSinGuardar() {
+  return editando && htmlEditado() !== htmlActual;
+}
+
+function sincronizarEdicion(destinoTab) {
+  if (!editando) return;
+  if (destinoTab === 'tab-codigo' && origenCambios === 'visual') {
+    borradorEdicion = serializarPreview();
+    textareaHtml.value = borradorEdicion;
+    origenCambios = null;
+  } else if (destinoTab === 'tab-preview' && origenCambios === 'codigo') {
+    borradorEdicion = textareaHtml.value;
+    cargarEnPreview(borradorEdicion);   // al cargar, el listener reactiva designMode
+    origenCambios = null;
+  }
+}
+
+function mostrarEstadoEdicion(mensaje, tipo = '') {
+  estadoEdicion.textContent = mensaje;
+  estadoEdicion.className = 'estado-edicion' + (tipo ? ' ' + tipo : '');
+}
+
+function entrarModoEdicion() {
+  if (editando || !htmlActual) return;
+  editando = true;
+  borradorEdicion = htmlActual;
+  origenCambios = null;
+  zonaResultado.classList.add('editando');
+  btnEditar.hidden = true;
+  btnGuardarEdicion.hidden = false;
+  btnCancelarEdicion.hidden = false;
+  avisoEdicion.hidden = false;
+  BOTONES_BLOQUEADOS_EN_EDICION.forEach(id => { document.getElementById(id).disabled = true; });
+  textareaHtml.readOnly = false;
+  textareaHtml.setAttribute('aria-label', 'Código HTML generado (editable)');
+  activarEdicionVisual();
+  mostrarEstadoEdicion('');
+  avisoEdicion.setAttribute('tabindex', '-1');
+  avisoEdicion.focus();
+}
+
+function salirModoEdicion() {
+  editando = false;
+  origenCambios = null;
+  zonaResultado.classList.remove('editando');
+  btnEditar.hidden = false;
+  btnGuardarEdicion.hidden = true;
+  btnCancelarEdicion.hidden = true;
+  avisoEdicion.hidden = true;
+  BOTONES_BLOQUEADOS_EN_EDICION.forEach(id => { document.getElementById(id).disabled = false; });
+  textareaHtml.readOnly = true;
+  textareaHtml.setAttribute('aria-label', 'Código HTML generado');
+  const doc = iframePreview.contentDocument;
+  if (doc) doc.designMode = 'off';
+}
+
+btnEditar.addEventListener('click', entrarModoEdicion);
+
+btnCancelarEdicion.addEventListener('click', () => {
+  if (hayCambiosSinGuardar() && !confirm('¿Descartar los cambios realizados?')) return;
+  const huboCambios = hayCambiosSinGuardar() || borradorEdicion !== htmlActual;
+  salirModoEdicion();
+  if (huboCambios) {
+    textareaHtml.value = htmlActual;
+    cargarEnPreview(htmlActual);
+  }
+  mostrarEstadoEdicion('Edición cancelada. El documento no se ha modificado.');
+  btnEditar.focus();
+});
+
+btnGuardarEdicion.addEventListener('click', async () => {
+  const nuevoHtml = htmlEditado();
+  salirModoEdicion();
+  btnEditar.focus();
+
+  if (nuevoHtml === htmlActual) {
+    mostrarEstadoEdicion('No había cambios que guardar.');
+    return;
+  }
+  htmlActual = nuevoHtml;
+  textareaHtml.value = nuevoHtml;
+  cargarEnPreview(nuevoHtml);
+
+  if (!historialIdActual || !asignaturaResultado) {
+    mostrarEstadoEdicion('Cambios aplicados. Se usarán al descargar, copiar y auditar.', 'ok');
+    return;
+  }
+
+  mostrarEstadoEdicion('Guardando cambios en el historial…');
+  btnEditar.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('html', nuevoHtml);
+    const resp = await fetch(
+      `/api/historial/${encodeURIComponent(asignaturaResultado)}/${encodeURIComponent(historialIdActual)}`,
+      { method: 'PUT', body: fd },
+    );
+    if (resp.status === 401) { window.location.href = '/login'; return; }
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.detail || `HTTP ${resp.status}`);
+    }
+    mostrarEstadoEdicion('Cambios guardados. El historial también se ha actualizado.', 'ok');
+  } catch (err) {
+    mostrarEstadoEdicion(
+      'Cambios aplicados en esta sesión, pero no se pudieron guardar en el historial: ' + err.message,
+      'error',
+    );
+  } finally {
+    btnEditar.disabled = false;
+  }
+});
+
+window.addEventListener('beforeunload', e => {
+  if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; }
 });
 
 restaurarCustomSkills();

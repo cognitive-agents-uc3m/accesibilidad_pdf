@@ -282,10 +282,31 @@
               </svg>
               Auditar WCAG
             </button>
+            <button type="button" id="btn-editar" class="btn-accion btn-secundario">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/>
+              </svg>
+              Editar
+            </button>
+            <button type="button" id="btn-guardar-edicion" class="btn-accion btn-primario" hidden>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+              </svg>
+              Guardar cambios
+            </button>
+            <button type="button" id="btn-cancelar-edicion" class="btn-accion btn-secundario" hidden>
+              Cancelar edición
+            </button>
             <button type="button" id="btn-nueva-conversion" class="btn-accion btn-texto">
               Nueva conversión
             </button>
           </div>
+
+          <p id="aviso-edicion" class="aviso-edicion" hidden>
+            Modo edición: escribe directamente sobre la vista previa o cambia el código en la pestaña HTML.
+            Pulsa «Guardar cambios» para conservarlos o «Cancelar edición» para descartarlos.
+          </p>
+          <p id="estado-edicion" class="estado-edicion" role="status" aria-live="polite"></p>
 
           <div class="pestanas" role="tablist" aria-label="Vistas del resultado">
             <button role="tab" class="pestana activa" id="tab-preview" aria-controls="panel-preview" aria-selected="true">Vista previa</button>
@@ -294,7 +315,7 @@
           </div>
 
           <div id="panel-preview" role="tabpanel" aria-labelledby="tab-preview">
-            <p class="sr-only">Vista previa visual del documento generado. Para acceder al contenido usa los botones Descargar HTML o Copiar código situados arriba.</p>
+            <p class="sr-only">Vista previa visual del documento generado. Para acceder al contenido usa los botones Descargar HTML o Copiar código situados arriba. Para modificarlo usa el botón Editar o haz doble clic sobre la vista previa.</p>
             <iframe id="iframe-preview" title="Vista previa del HTML accesible generado" sandbox="allow-same-origin"></iframe>
           </div>
           <div id="panel-codigo" role="tabpanel" aria-labelledby="tab-codigo" hidden>

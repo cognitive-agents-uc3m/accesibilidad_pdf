@@ -636,6 +636,27 @@ body.pagina-login {
 }
 #textarea-html:focus { outline: 2px solid var(--azul); outline-offset: 2px; }
 
+/* Modo edición del resultado */
+.aviso-edicion {
+  margin: 0 0 1rem;
+  padding: .625rem .875rem;
+  background: #FFF8E1;
+  border: 1px solid #F2C94C;
+  border-left: 4px solid #B7791F;
+  border-radius: var(--radio);
+  font-size: .875rem;
+  color: var(--texto);
+}
+.estado-edicion { margin: 0 0 .75rem; font-size: .875rem; color: var(--texto-suave); }
+.estado-edicion:empty { display: none; }
+.estado-edicion.ok { color: var(--exito); }
+.estado-edicion.error { color: var(--error); }
+
+#zona-resultado.editando #iframe-preview,
+#zona-resultado.editando #textarea-html {
+  border: 2px dashed #B7791F;
+}
+
 /* ── Panel de skills de la asignatura ────────────────────────────────────── */
 #panel-skills {
   flex: 1;

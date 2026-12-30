@@ -1,332 +1,237 @@
-# Justificación del BASE_PROMPT del conversor de accesibilidad
+# Justificación del prompt base
 
-## Descripción del sistema
+El prompt base (`BASE_PROMPT`, en `asignaturas.py`) es el conjunto de instrucciones que se envía al modelo en cada conversión de un PDF docente a HTML accesible. Este documento explica por qué está escrito así, desde dos puntos de vista:
 
-La aplicación convierte documentos PDF de material docente universitario en HTML semántico accesible, procesado por Google Gemini. El `BASE_PROMPT` es el conjunto de instrucciones que se envía al modelo en cada conversión. Este documento justifica cada decisión de diseño del prompt desde dos perspectivas:
+1. **Redacción:** qué técnicas de *prompting* sigue.
+2. **Accesibilidad:** con qué criterios de WCAG 2.1 se relaciona cada regla.
 
-1. **Estrategias de prompting de Google** — cómo está redactado el prompt para maximizar la calidad de la respuesta de Gemini.
-2. **Estándar WCAG 2.1** — qué criterio de éxito concreto motiva cada instrucción de accesibilidad.
+El prompt orienta al modelo, pero no garantiza que el resultado cumpla WCAG. Cada documento necesita una comprobación posterior.
 
----
+## Parte 1. Cómo está redactado
 
-## Parte 1 — Justificación según estrategias de prompting de Google
+La referencia es la guía [Prompt design strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies) de la API de Gemini, de Google, consultada en diciembre de 2026. Las recomendaciones se resumen con nuestras palabras. Cuando una decisión no procede de la guía, se indica como **decisión del proyecto**.
 
-Fuente oficial: [Gemini API Prompting Strategies](https://ai.google.dev/gemini-api/docs/prompting-strategies?hl=es-419)
+### 1. Rol
 
-### Estructura general del prompt
-
-El `BASE_PROMPT` sigue el orden recomendado por Google para tareas de transformación de contenido:
-
-1. Asignación de rol/persona
-2. Instrucción de tarea (objetivo único y concreto)
-3. Instrucción de completitud
-4. Restricciones negativas (`<reglas_fidelidad>`)
-5. Instrucciones de formato por dominio, delimitadas con etiquetas XML
-
-### 1. Rol / persona
-
-```
+```text
 Eres un experto en accesibilidad web (WCAG 2.1) especializado en la
 conversión de material docente universitario a HTML semántico para
 lectores de pantalla.
 ```
 
-**Estrategia Google:** *Asignación de rol* — "Los modelos pueden adoptar personas o roles para dar respuestas más específicas y contextualizadas."
+**Qué recomienda la guía:** definir el rol al principio del prompt o en las instrucciones del sistema.
 
-**Justificación:** El rol define tres dimensiones simultáneamente: el dominio de conocimiento (WCAG 2.1), el contexto de uso (material docente universitario) y el destinatario final (lectores de pantalla). Esto orienta el razonamiento del modelo antes de procesar cualquier instrucción concreta.
+**Cómo se aplica:** el rol fija el dominio (WCAG 2.1), el material de partida (docencia universitaria) y el destino (lectores de pantalla).
 
----
+### 2. Objetivo
 
-### 2. Instrucción de tarea
-
-```
+```text
 Convierte el PDF proporcionado en un único documento HTML completamente
-accesible, semántico y fiel al contenido original. […] El resultado
-debe ser totalmente usable por un estudiante ciego que use lector de
-pantalla, con la misma calidad y profundidad que el documento original.
+accesible, semántico y fiel al contenido original.
 ```
 
-**Estrategia Google:** *"Indica tu objetivo de forma clara y concisa. Evita lenguaje innecesario."*
+**Qué recomienda la guía:** expresar el objetivo con claridad y sin palabras innecesarias.
 
-**Justificación:** Una sola frase define qué hacer (convertir), la entrada (PDF), la salida (HTML accesible, semántico, fiel) y el destinatario (estudiante ciego con lector de pantalla). No hay ambigüedad sobre el objetivo ni sobre el criterio de calidad.
+**Cómo se aplica:** se indica la entrada (un PDF), la salida (un único HTML) y el criterio de calidad. A continuación se concreta quién lo va a usar: un estudiante ciego con lector de pantalla.
 
----
+### 3. Documento completo
 
-### 3. Instrucción de completitud
-
-```
+```text
 Genera el documento HTML completo, sin omitir ninguna sección ni
-truncar el contenido bajo ninguna circunstancia. Si el documento es
-extenso, continúa hasta el final.
+truncar el contenido bajo ninguna circunstancia.
 ```
 
-**Estrategia Google:** *Instrucciones claras + limitaciones de alcance explícitas.*
+**Decisión del proyecto:** los modelos pueden acortar documentos largos o resumir secciones densas. Esta instrucción intenta evitarlo, pero conviene comprobar que no falta contenido.
 
-**Justificación:** Los LLM tienen tendencia a truncar documentos largos o a resumir secciones densas sin instrucción explícita. Esta instrucción anticipa ese comportamiento y lo cancela. La cláusula "Si el documento es extenso, continúa hasta el final" cubre el caso de PDFs de muchas páginas donde el modelo podría asumir que debe acortar.
+### 4. Reglas de fidelidad
 
----
-
-### 4. `<reglas_fidelidad>` — restricciones negativas numeradas
-
-```xml
-<reglas_fidelidad>
-1. NO inventes, añadas ni interpoles información que no esté en el PDF.
+```text
+1. NO inventes, añadas ni interpoles información que no esté
+   explícitamente en el PDF.
 2. Reproduce el texto fielmente; no parafrasees ni resumas.
-3. Tu labor es ESTRUCTURAR y REPRESENTAR, no interpretar ni expandir.
-…
-</reglas_fidelidad>
 ```
 
-**Estrategia Google:** *"Especificar lo que el modelo debe y no debe hacer."* + *"Colocar restricciones esenciales al principio."*
+**Qué recomienda la guía:** decir qué debe hacer el modelo y qué no, y poner las restricciones esenciales al principio del prompt o en las instrucciones del sistema.
 
-**Justificación:** Las restricciones se sitúan antes de las instrucciones de formato porque el riesgo principal en esta tarea es la alucinación de contenido educativo (inventar definiciones, añadir explicaciones, resumir fórmulas), no el formato incorrecto. Google documenta que las restricciones colocadas al principio tienen mayor peso en el razonamiento del modelo. Los imperativos negativos explícitos ("NO inventes", "no parafrasees") son más eficaces que las instrucciones positivas equivalentes ("sé fiel") para este tipo de restricción.
+**Cómo se aplica:** estas reglas van antes que las de formato, porque un dato inventado en un material de estudio es más grave que un error de marcado.
 
----
+**Decisión del proyecto:** varias reglas están en negativo porque describen errores concretos que se quieren evitar.
 
-### 5. Esqueleto HTML como few-shot implícito
+### 5. Esqueleto HTML
 
-```xml
-<estructura>
-Esqueleto obligatorio:
-  <!DOCTYPE html>
-  <html lang="es">
-  <head>…</head>
-  <body>
-    <a href="#contenido-principal" class="skip-link">…</a>
-    <main id="contenido-principal">
-      <h1>[título]</h1>
-      …
-    </main>
-  </body>
-  </html>
+**Qué recomienda la guía:** incluir ejemplos e indicar el formato de salida.
+
+**Cómo se aplica:** el prompt contiene el esqueleto del documento esperado. No es un ejemplo completo de entrada y salida, pero muestra la estructura que se debe respetar.
+
+### 6. Bloques separados por etiquetas
+
+```text
+<reglas_fidelidad>  <estructura>  <secuencia>  <navegacion>
+<tablas>  <imagenes>  <listas>  <estilos>  <examenes>
 ```
 
-**Estrategia Google:** *Few-shot learning* + *formato de salida especificado.*
+**Qué recomienda la guía:** separar las partes del prompt con delimitadores claros. Considera válidas tanto las etiquetas de tipo XML como los títulos de Markdown.
 
-**Justificación:** El bloque de código completo actúa como ejemplo de salida esperada (few-shot implícito). Google documenta que los prompts con ejemplos concretos son sistemáticamente más eficaces que los zero-shot para tareas de generación de código estructurado. El esqueleto especifica simultáneamente el formato exacto de la respuesta, eliminando ambigüedad sobre la estructura del documento de salida.
+**Decisión del proyecto:** se eligieron etiquetas para distinguirlas de los títulos de Markdown que usan los prompts de asignatura, que se añaden a continuación.
 
----
+La guía también sugiere dividir las tareas complejas en varios prompts. Aquí se usa uno solo, dividido en bloques, para que el documento se genere en una única llamada.
 
-### 6. Delimitadores XML por dominio
+### 7. Mayúsculas
 
-```xml
-<navegacion> … </navegacion>
-<tablas> … </tablas>
-<imagenes> … </imagenes>
-<listas> … </listas>
-<estilos> … </estilos>
-<examenes> … </examenes>
-```
+**Decisión del proyecto:** «PROHIBIDO», «NUNCA» y «TODOS» destacan las reglas que no admiten excepciones. También facilitan su localización a quien mantiene el prompt. No se ha medido si influyen en el modelo.
 
-**Estrategia Google:** *"Usar delimitadores claros (etiquetas XML, Markdown) para separar partes de la instrucción."* + *"Dividir instrucciones complejas en componentes más simples."*
+### 8. Términos definidos
 
-**Justificación:** Cada sección delimita un dominio de conocimiento independiente con sus propias reglas. Google recomienda específicamente etiquetas XML porque el modelo las tokeniza como estructura semántica, no como texto decorativo, reduciendo el riesgo de mezclar instrucciones entre categorías. Se eligieron sobre los delimitadores ASCII usados en versiones anteriores del prompt precisamente por este motivo.
+**Qué recomienda la guía:** explicar los términos que puedan resultar ambiguos.
 
----
+**Cómo se aplica:** el prompt aclara, por ejemplo, cuándo usar `<aside>`, qué se considera decorativo y cuándo corresponde una lista de definiciones.
 
-### 7. `PROHIBIDO` en mayúsculas
+### 9. Orden del envío
 
-```
-PROHIBIDO <img src="data:…"> o imágenes en base64.
-PROHIBIDO el atributo style="" directamente en elementos HTML.
-PROHIBIDO usar el color como único indicador de información.
-```
+**Qué recomienda la guía:** con contextos largos, enviar primero el contexto y después las instrucciones.
 
-**Estrategia Google:** *Priorización de instrucciones críticas.*
+**Cómo se aplica:** la aplicación envía primero el PDF y después el prompt.
 
-**Justificación:** El énfasis tipográfico (mayúsculas al inicio del ítem) y la posición inicial dentro del bloque aumentan el peso de la instrucción en el razonamiento del modelo. Estas tres prohibiciones son las que más frecuentemente se violan por defecto (imágenes base64, estilos inline, color sin texto alternativo), por lo que merecen el énfasis más alto.
+## Parte 2. Relación con WCAG 2.1
 
----
+La referencia es [WCAG 2.1](https://www.w3.org/TR/WCAG21/), recomendación del W3C. En las tablas, la columna «Motivo» distingue dos casos:
 
-### 8. Definición explícita de términos técnicos
+- **Un criterio WCAG**, con su número y nivel, cuando la regla ayuda a cumplirlo.
+- **Buena práctica** o **decisión del proyecto**, cuando WCAG no lo exige.
 
-```
-Usa <aside> SOLO para contenido genuinamente complementario
-(notas al margen, referencias). Las instrucciones de actividad,
-avisos y definiciones forman parte del flujo principal.
-```
+### Fidelidad
 
-**Estrategia Google:** *"Explica de forma explícita cualquier término o parámetro ambiguo."*
+WCAG no regula si un texto se puede resumir o ampliar. Estas reglas responden a una necesidad docente: el estudiante debe recibir el mismo contenido que el resto de la clase.
 
-**Justificación:** El prompt define cuándo usar `<aside>` (solo para contenido "genuinamente complementario"), la diferencia semántica entre `<ul>`, `<ol>` y `<dl>`, y qué cuenta como "elemento decorativo" (números de diapositiva, iconos visuales). Esto evita que el modelo interprete libremente conceptos que tienen definiciones técnicas precisas en WCAG 2.1.
-
----
-
-## Parte 2 — Justificación según WCAG 2.1
-
-Fuente oficial: [WCAG 2.1 — W3C Recommendation](https://www.w3.org/TR/WCAG21/)
-
-### Criterios cubiertos
-
-#### `<reglas_fidelidad>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| No inventar ni interpolar información | **1.1.1** Non-text Content | A |
-| Reproducir el texto fielmente, sin parafrasear | **1.3.2** Meaningful Sequence | A |
-| ESTRUCTURAR y REPRESENTAR, no interpretar | **1.3.1** Info and Relationships | A |
-| Describir elementos no textuales solo desde el PDF | **1.1.1** Non-text Content | A |
-| `<p class="nota-accesibilidad">` para contenido ilegible | **1.1.1** Non-text Content | A |
-
-#### `<estructura>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `<!DOCTYPE html>` y marcado válido | **4.1.1** Parsing | A |
-| `<html lang="es">` | **3.1.1** Language of Page | A |
-| `<title>` descriptivo | **2.4.2** Page Titled | A |
-| Todos los estilos en `<style>` del `<head>` | **4.1.1** Parsing | A |
-| Skip-link `<a href="#contenido-principal">` | **2.4.1** Bypass Blocks | A |
-| `<main id="contenido-principal">` | **1.3.1** Info and Relationships | A |
-| `<h1>` para el título principal | **2.4.6** Headings and Labels | AA |
-| `aria-labelledby` en cada `<section>` | **4.1.2** Name, Role, Value | A |
-| Jerarquía h1→h2→h3 sin saltos | **1.3.1** + **2.4.6** | A / AA |
-| PROHIBIDO `<b>`, `<i>`, `<center>`, `<font>` | **1.3.1** Info and Relationships | A |
-| `aria-hidden="true"` en elementos decorativos | **1.1.1** Non-text Content | A |
-| CSS del skip-link (`:focus{top:0}`) | **2.4.7** Focus Visible | AA |
-| `lang="xx"` en fragmentos de otro idioma | **3.1.2** Language of Parts | AA |
-
-> **1.3.1** — La estructura, las relaciones y la información deben poder determinarse programáticamente. Los elementos de presentación pura (`<b>`, `<i>`) no transmiten semántica y los lectores de pantalla no los anuncian de forma significativa.
->
-> **3.1.2** — Cada pasaje en una lengua distinta al español (términos técnicos en inglés, expresiones latinas) debe marcarse con `lang` para que el sintetizador de voz aplique la pronunciación correcta.
-
-#### `<navegacion>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `aria-current="true"` en entradas activas del índice | **4.1.2** Name, Role, Value | A |
-| `<aside>` solo para contenido genuinamente complementario | **1.3.1** Info and Relationships | A |
-| Texto de enlace descriptivo; PROHIBIDO "aquí"/"ver"/"más" | **2.4.4** Link Purpose (In Context) | A |
-
-> **2.4.4** — El propósito de un enlace debe ser determinable desde su texto o contexto inmediato. Un enlace que diga "aquí" no puede entenderse sin leer el párrafo completo, lo que rompe la navegación por tabulador en lectores de pantalla.
-
-#### `<tablas>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `<caption>` descriptivo | **1.3.1** Info and Relationships | A |
-| `<thead>` y `<tbody>` | **1.3.1** Info and Relationships | A |
-| `<th scope="col">` / `<th scope="row">` | **1.3.1** Info and Relationships | A |
-
-#### `<imagenes>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `<figure>` + `<figcaption>` | **1.1.1** Non-text Content | A |
-| PROHIBIDO `<img src="data:…">` o base64 | **1.4.5** Images of Text | AA |
-| Diagramas como texto, listas o tablas | **1.1.1** Non-text Content | A |
-| `<p class="nota-accesibilidad">` para ilegibles | **1.1.1** Non-text Content | A |
-| MathML o texto descriptivo para fórmulas | **1.1.1** + **4.1.1** | A |
-
-> **1.4.5** — Las imágenes de texto deben evitarse en favor de texto real. Un `<img>` base64 con texto escaneado es inaccesible para lectores de pantalla aunque tenga `alt`.
-
-#### `<listas>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `<ul>`/`<ol>` para conjuntos de ítems equivalentes | **1.3.1** Info and Relationships | A |
-| `<dl>` para pares término+definición | **1.3.1** Info and Relationships | A |
-| Grids visuales → listas semánticas | **1.3.2** + **1.3.1** | A |
-
-> **1.3.2** — El orden y la agrupación de la información deben preservarse independientemente de la disposición visual. Un grid de cuatro columnas en el PDF puede ser una lista de cuatro ítems en el HTML.
-
-#### `<estilos>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| PROHIBIDO `style=""` inline | **4.1.1** + **1.4.3** | A / AA |
-| PROHIBIDO color como único indicador + texto explícito | **1.4.1** Use of Color | A |
-| Ratio de contraste ≥ 4.5:1 (normal) / 3:1 (grande) | **1.4.3** Contrast (Minimum) | AA |
-| Unidades relativas rem/em; PROHIBIDO px para fuentes | **1.4.4** Resize Text | AA |
-
-> **1.4.3** — El contraste mínimo entre texto y fondo garantiza legibilidad para usuarios con baja visión o daltonismo. El umbral es 4,5:1 para texto normal y 3:1 para texto grande (≥18pt o ≥14pt en negrita).
->
-> **1.4.4** — El texto debe poder ampliarse al 200% sin pérdida de contenido. Los tamaños en `px` no escalan con la preferencia de tamaño de fuente del sistema operativo; `rem`/`em` sí.
-
-#### `<examenes>`
-
-| Instrucción del prompt | Criterio WCAG 2.1 | Nivel |
-|---|---|---|
-| `<ol type="A"><li>` para opciones | **1.3.1** Info and Relationships | A |
-| `<strong>(Correcta)</strong>` explícito | **1.4.1** Use of Color | A |
-| Explicación en `<p>` dentro del mismo bloque | **1.3.1** + **1.3.2** | A |
-
----
-
-### Criterios excluidos y justificación
-
-Los siguientes criterios de WCAG 2.1 no están contemplados en el prompt porque la arquitectura del sistema hace que no apliquen.
-
-#### 1.2.x — Medios basados en tiempo (A/AA/AAA) — No aplicable
-
-Captions, audio description, sign language, etc. El conversor produce documentos HTML estáticos a partir de PDFs docentes. Los PDFs de origen no contienen vídeo ni audio, y el HTML generado tampoco los incluye. Estos criterios se vuelven aplicables solo si el destino final embebiera multimedia, lo cual está fuera del alcance de esta herramienta.
-
-#### 1.4.2 — Audio Control (A) — No aplicable
-
-Requiere mecanismo para pausar audio que se reproduce automáticamente. El HTML generado es un documento de lectura sin ningún elemento de audio.
-
-#### 1.4.10 — Reflow (AA) — Responsabilidad del revisor humano
-
-Exige presentación sin scroll horizontal a 320 px. El cumplimiento depende de decisiones de layout inevitables en documentos académicos con tablas de datos anchas. No puede garantizarse de forma automática; queda como responsabilidad del revisor humano.
-
-#### 1.4.11 — Non-text Contrast (AA) — No aplicable
-
-Contraste mínimo 3:1 para componentes de interfaz y gráficos informativos. El HTML generado es un documento de lectura sin componentes UI interactivos. Las imágenes del PDF se reemplazan por texto o figuras descriptivas.
-
-#### 1.4.12 — Text Spacing (AA) — Cubierto implícitamente por 1.4.4
-
-El contenido no debe perder funcionalidad al aumentar el espaciado de texto. El cumplimiento es consecuencia directa de la regla `rem`/`em` (criterio 1.4.4 ya cubierto); no se añade como regla independiente para no duplicar.
-
-#### 1.4.13 — Content on Hover or Focus (AA) — No aplicable
-
-Requiere que tooltips y contenido emergente en hover/focus sean descartables y persistentes. El HTML generado no incluye elementos con comportamiento hover/focus adicional.
-
-#### 2.1.x — Keyboard Accessible (A/AA) — Parcialmente cubierto
-
-La accesibilidad por teclado aplica a componentes interactivos. El documento generado solo contiene el skip-link y posibles hipervínculos (cubiertos por 2.4.4). No hay formularios, widgets ni controles que requieran gestión de foco compleja.
-
-#### 2.2.x — Enough Time (A/AAA) — No aplicable
-
-Límites de tiempo ajustables, pausa de contenido móvil, etc. El HTML generado es estático; no tiene temporizadores, sesiones con expiración ni contenido en movimiento.
-
-#### 2.3.x — Seizures and Physical Reactions (A/AAA) — No aplicable
-
-Nada puede parpadear más de 3 veces por segundo. El HTML generado es un documento de lectura sin animaciones, vídeos ni contenido intermitente.
-
-#### 2.4.5 — Multiple Ways (AA) — No aplicable
-
-Múltiples formas de localizar una página (buscador, mapa del sitio, etc.). Este criterio aplica a sitios web con múltiples páginas. El conversor produce un único documento HTML autónomo.
-
-#### 2.4.8 — Location (AAA) — No aplicable
-
-Información sobre la ubicación del usuario dentro del sitio. Mismo motivo que 2.4.5: documento único, no sitio web.
-
-#### 2.5.x — Input Modalities (A/AAA) — No aplicable
-
-Gestos multipunto, cancelación de puntero, tamaño de objetivo de toque, etc. El documento generado no contiene componentes interactivos más allá de enlaces de texto.
-
-#### 3.2.x — Predictable (AA) — No aplicable
-
-Navegación y componentes consistentes entre páginas. Criterio de sitio web multi-página. El documento generado es autónomo.
-
-#### 3.3.x — Input Assistance (A/AA) — No aplicable
-
-Identificación de errores, sugerencias, prevención de errores en formularios. El HTML generado no contiene formularios ni campos de entrada.
-
-#### 4.1.3 — Status Messages (AA) — No aplicable
-
-Los mensajes de estado deben comunicarse a las AT mediante roles ARIA (`role="status"`, `aria-live`). El documento generado es estático; no produce mensajes de estado dinámicos.
-
-#### Criterios de Nivel AAA — Fuera del alcance del conversor automático
-
-Los criterios AAA (contraste mejorado 7:1, descripción de abreviaturas, propósito del enlace sin contexto, etc.) representan el nivel máximo de accesibilidad y su implementación sistemática en un conversor automático no es viable sin revisión humana experta para cada documento. El objetivo del sistema es garantizar **Nivel A completo** y **Nivel AA en todos los criterios aplicables** a documentos HTML estáticos.
-
----
-
-## Resumen de cobertura
-
-| Nivel | Estado |
+| Regla | Motivo |
 |---|---|
-| **Nivel A** | Cobertura completa en todos los criterios aplicables a documentos HTML estáticos |
-| **Nivel AA** | Cobertura completa: 1.4.3, 1.4.4, 1.4.5, 2.4.6, 2.4.7, 3.1.2, + skip-link CSS |
-| **Nivel AAA** | Fuera del alcance del conversor automático |
+| No inventar ni añadir información | Decisión del proyecto: fidelidad docente |
+| No parafrasear ni resumir | Decisión del proyecto: fidelidad docente |
+| Estructurar y representar, sin interpretar | Decisión del proyecto: fidelidad docente |
+| Describir los elementos visuales solo con lo que aparece en el PDF | 1.1.1 Contenido no textual (A), y fidelidad docente |
+| Avisar cuando algo no se puede leer | Decisión del proyecto: el estudiante debe saber que falta información |
+
+### Estructura
+
+| Regla | Motivo |
+|---|---|
+| `<html lang="es">` | 3.1.1 Idioma de la página (A) |
+| `<title>` con el título del documento | 2.4.2 Titulado de páginas (A) |
+| Enlace para saltar al contenido | 2.4.1 Evitar bloques (A) |
+| El enlace de salto se muestra al recibir el foco | 2.4.7 Foco visible (AA) |
+| Todo el contenido dentro de `<main>` | 1.3.1 Información y relaciones (A) |
+| Títulos marcados como encabezados | 1.3.1 Información y relaciones (A) |
+| Títulos que describen su sección | 2.4.6 Encabezados y etiquetas (AA) |
+| No saltar niveles de encabezado | Buena práctica: facilita la navegación por títulos |
+| `id` único en cada `<h2>` y `<h3>` | Decisión del proyecto: permite crear el índice con enlaces |
+| `aria-labelledby` en cada `<section>` | Buena práctica: da nombre a la sección |
+| HTML válido, sin atributos duplicados | Buena práctica. Evita errores que pueden afectar a 4.1.2 Nombre, función, valor (A) |
+| No usar `<b>`, `<i>`, `<center>` ni `<font>` | Buena práctica. Se relaciona con 1.3.1 (A) cuando el formato transmite información |
+| `aria-hidden="true"` en elementos decorativos | 1.1.1 Contenido no textual (A) |
+| `lang` en los fragmentos en otro idioma | 3.1.2 Idioma de las partes (AA) |
+
+El criterio 3.1.2 exceptúa los términos técnicos. El prompt va más allá y pide marcarlos, para que la síntesis de voz los pronuncie mejor.
+
+### Orden de lectura
+
+| Regla | Motivo |
+|---|---|
+| Convertir las columnas en un único flujo | 1.3.2 Secuencia significativa (A) |
+| No reproducir las columnas con CSS | Buena práctica: hace coincidir el orden visual con el de lectura |
+| Insertar las notas al margen donde aparecen | 1.3.2 Secuencia significativa (A) |
+
+### Navegación
+
+| Regla | Motivo |
+|---|---|
+| No generar un índice propio | Decisión del proyecto: la aplicación lo crea después a partir de los títulos, para que los enlaces coincidan |
+| `aria-current` en la entrada destacada de un índice | 1.3.1 Información y relaciones (A) |
+| `<aside>` solo para contenido complementario | 1.3.1 Información y relaciones (A) |
+| Enlaces con texto descriptivo | 2.4.4 Propósito de los enlaces, en contexto (A) |
+
+El criterio 2.4.4 admite que el contexto complete el significado del enlace. El prompt es más estricto, porque con lector de pantalla es habitual recorrer la lista de enlaces sin el texto que los rodea.
+
+### Tablas
+
+| Regla | Motivo |
+|---|---|
+| `<caption>` descriptivo | 1.3.1 Información y relaciones (A) |
+| `<th>` con `scope` en filas y columnas, también en las cabeceras vacías | 1.3.1 Información y relaciones (A) |
+| `<thead>` y `<tbody>` | Buena práctica |
+
+### Imágenes y fórmulas
+
+| Regla | Motivo |
+|---|---|
+| Describir cada elemento visual con `<figure>` y `<figcaption>` | 1.1.1 Contenido no textual (A) |
+| Convertir los diagramas en texto, listas, tablas o código | 1.1.1 (A) y 1.3.1 (A) |
+| `alt` descriptivo, o vacío si la imagen es decorativa | 1.1.1 Contenido no textual (A) |
+| No incluir imágenes en base64 | Decisión del proyecto: el modelo genera texto y no puede reproducir con fiabilidad la imagen original |
+| Fórmulas en MathML o descritas con texto | 1.1.1 (A) y 1.3.1 (A) |
+
+El formato base64 no es inaccesible en sí mismo: un lector de pantalla lee el `alt` de esas imágenes como el de cualquier otra. Lo que WCAG pide evitar son las imágenes de texto, en el criterio 1.4.5 (AA). El prompt lo aborda al convertir en texto el contenido de las imágenes.
+
+### Listas
+
+| Regla | Motivo |
+|---|---|
+| `<ul>` u `<ol>` para elementos del mismo tipo | 1.3.1 Información y relaciones (A) |
+| `<dl>` para términos y definiciones | 1.3.1 Información y relaciones (A) |
+| Convertir en listas las cuadrículas de elementos equivalentes | 1.3.1 (A) y 1.3.2 (A) |
+
+### Estilos y recursos
+
+| Regla | Motivo |
+|---|---|
+| No usar el atributo `style` | Decisión del proyecto: es HTML válido, pero concentrar los estilos facilita revisarlos y cambiarlos |
+| Clases definidas para los diseños frecuentes | Decisión del proyecto: da al modelo una alternativa a `style` |
+| No usar `<script>` ni recursos externos | Decisión del proyecto: el documento funciona sin conexión y no depende de otros servicios |
+| No transmitir información solo con el color | 1.4.1 Uso del color (A) |
+| Contraste de 4,5:1, o de 3:1 en texto grande | 1.4.3 Contraste mínimo (AA) |
+| Tamaño de letra en `rem` o `em` | Buena práctica. Ayuda con 1.4.4 Cambio de tamaño del texto (AA) y respeta el tamaño configurado en el navegador |
+| Sin anchos fijos en píxeles | 1.4.10 Reajuste del contenido (AA) |
+
+### Exámenes
+
+| Regla | Motivo |
+|---|---|
+| Opciones en una lista ordenada | 1.3.1 Información y relaciones (A) |
+| Escribir «(Correcta)» en la respuesta correcta | 1.4.1 Uso del color (A) |
+| Explicación a continuación de las opciones | 1.3.2 Secuencia significativa (A) |
+
+## Criterios que el prompt no aborda
+
+### Conviene revisarlos en cada documento
+
+- **1.3.3 Características sensoriales (A).** El prompt pide reproducir el texto tal cual, así que puede conservar frases como «el cuadro de la derecha» o «lo marcado en rojo». Hay que completarlas para que se entiendan sin ver el original.
+- **1.4.12 Espaciado del texto (AA).** Usar `rem` o `em` no basta. Hay que comprobar que el texto no se corta ni se solapa al aumentar el espaciado.
+- **1.4.11 Contraste no textual (AA).** Se aplica si el documento final conserva gráficos o añade controles.
+- **2.1.1 Teclado (A) y 2.4.3 Orden del foco (A).** El documento solo debería contener enlaces normales, que ya funcionan con teclado. Hay que revisarlos si se añaden otros elementos.
+
+### No se aplican a un documento estático como el previsto
+
+| Criterios | Por qué |
+|---|---|
+| 1.2, medios temporales, y 1.4.2, control del audio | No hay audio ni vídeo |
+| 1.3.5, propósito de la entrada, y 3.3, ayuda en la entrada de datos | No hay formularios |
+| 1.4.13, contenido al pasar el puntero o recibir el foco | No hay contenido emergente |
+| 2.2, tiempo suficiente, y 2.3, convulsiones | No hay límites de tiempo, movimiento ni destellos |
+| 2.4.5, múltiples vías, y 3.2.3 y 3.2.4, coherencia entre páginas | Es un único documento, no un conjunto de páginas |
+| 2.5, modalidades de entrada | No hay gestos ni controles propios |
+| 4.1.3, mensajes de estado | No hay mensajes que cambien |
+
+Si después se añaden vídeos, formularios u otros elementos interactivos, estos criterios pasan a ser aplicables.
+
+### Otros casos
+
+- **4.1.1 Procesamiento (A).** Figura en WCAG 2.1, pero el W3C lo considera obsoleto y lo eliminó en WCAG 2.2. Por eso no se usa para justificar ninguna regla.
+- **Nivel AAA.** Queda fuera del objetivo del prompt.
+
+## Resumen
+
+| Nivel | Criterios que el prompt aborda |
+|---|---|
+| A | 1.1.1, 1.3.1, 1.3.2, 1.4.1, 2.4.1, 2.4.2, 2.4.4, 3.1.1 y, en parte, 4.1.2 |
+| AA | 1.4.3, 1.4.4, 1.4.5, 1.4.10, 2.4.6, 2.4.7 y 3.1.2 |
+
+«Aborda» significa que hay al menos una instrucción relacionada con el criterio, no que el documento generado lo cumpla.

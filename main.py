@@ -569,6 +569,37 @@ async def convertir(
         os.unlink(tmp_path)
 
 
+AXE_CDN = "https://cdn.jsdelivr.net/npm/axe-core@4.14.1"
+# Reglas que la traducción oficial al español de axe-core 4.14.1 deja en inglés.
+AYUDA_ES = {
+    "aria-braille-equivalent": "Los atributos aria-braille deben tener un equivalente que no sea braille",
+    "aria-command-name": "Los comandos ARIA deben tener un nombre accesible",
+    "aria-conditional-attr": "Los atributos ARIA deben usarse como se especifica para el rol del elemento",
+    "aria-deprecated-role": "No deben usarse roles ARIA obsoletos",
+    "aria-dialog-name": "Los diálogos ARIA (dialog y alertdialog) deberían tener un nombre accesible",
+    "aria-meter-name": "Los medidores ARIA (meter) deben tener un nombre accesible",
+    "aria-progressbar-name": "Las barras de progreso ARIA deben tener un nombre accesible",
+    "aria-prohibited-attr": "Los elementos solo deben usar atributos ARIA permitidos",
+    "aria-roledescription": "aria-roledescription debe usarse en elementos con un rol semántico",
+    "aria-tab-name": "Las pestañas ARIA (tab) deben tener un nombre accesible",
+    "aria-text": "Un elemento con role=text no debe tener descendientes que reciban el foco",
+    "aria-tooltip-name": "Las descripciones emergentes ARIA (tooltip) deben tener un nombre accesible",
+    "aria-treeitem-name": "Los elementos de árbol ARIA (treeitem) deberían tener un nombre accesible",
+    "empty-table-header": "Las celdas de encabezado de tabla no deben estar vacías",
+    "frame-focusable-content": "Los marcos con contenido que recibe el foco no deben tener tabindex=-1",
+    "identical-links-same-purpose": "Los enlaces con el mismo nombre deben tener un propósito similar",
+    "landmark-no-duplicate-main": "El documento no debe tener más de una región principal (main)",
+    "meta-refresh-no-exceptions": "No debe usarse la actualización automática con retardo",
+    "nested-interactive": "Los controles interactivos no deben estar anidados",
+    "no-autoplay-audio": "Los elementos <video> o <audio> no deben reproducirse automáticamente",
+    "presentation-role-conflict": "Los elementos marcados como de presentación deben ignorarse de forma coherente",
+    "select-name": "Las listas desplegables (select) deben tener un nombre accesible",
+    "summary-name": "Los elementos summary deben tener un texto identificable",
+    "svg-img-alt": "Los elementos <svg> con rol img o image deben tener un texto alternativo",
+    "target-size": "Todos los elementos táctiles deben medir al menos 24 px o dejar espacio suficiente alrededor",
+}
+
+
 def _ejecutar_auditoria(html: str) -> dict:
     try:
         from playwright.sync_api import sync_playwright
@@ -579,8 +610,12 @@ def _ejecutar_auditoria(html: str) -> dict:
         browser = p.chromium.launch()
         page = browser.new_page()
         page.set_content(html, wait_until="domcontentloaded")
-        page.add_script_tag(url="https://cdn.jsdelivr.net/npm/axe-core/axe.min.js")
-        results = page.evaluate("axe.run()")
+        page.add_script_tag(url=f"{AXE_CDN}/axe.min.js")
+        # Mensajes en español: traducción oficial de axe-core, de la misma versión que el motor.
+        results = page.evaluate("""async (url) => {
+            try { axe.configure({ locale: await (await fetch(url)).json() }); } catch (e) { /* sigue en inglés */ }
+            return axe.run();
+        }""", f"{AXE_CDN}/locales/es.json")
         browser.close()
     return results
 
@@ -601,7 +636,7 @@ async def auditar_accesibilidad(
             "id": v["id"],
             "impact": v["impact"],
             "description": v["description"],
-            "help": v["help"],
+            "help": AYUDA_ES.get(v["id"], v["help"]),
             "helpUrl": v["helpUrl"],
             "nodos": len(v["nodes"]),
         }

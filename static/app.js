@@ -482,7 +482,7 @@ document.getElementById('btn-auditar').addEventListener('click', async () => {
 
     contenido.innerHTML = `
       <div class="auditoria-resumen">
-        <strong>${violations.length} violación${violations.length !== 1 ? 'es' : ''}</strong> · ${passes} criterios superados
+        <strong>${violations.length} ${violations.length === 1 ? 'violación' : 'violaciones'}</strong> · ${passes} criterios superados
         <div class="resumen-badges">${resumen}</div>
       </div>
       <ul class="violaciones-lista">${lista}</ul>`;

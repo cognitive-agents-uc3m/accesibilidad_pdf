@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -553,6 +554,7 @@ async def convertir(
         historial_id = await asyncio.to_thread(
             _guardar_conversion_gcs,
             asignatura, asig["nombre"], nombre_archivo, modelo, user["email"], html,
+            hashlib.sha256(pdf_bytes).hexdigest(),
         )
 
         return JSONResponse({
@@ -651,9 +653,13 @@ async def auditar_accesibilidad(
 
 def _guardar_conversion_gcs(
     asignatura: str, nombre_asig: str, pdf_nombre: str,
-    modelo: str, usuario: str, html: str,
+    modelo: str, usuario: str, html: str, pdf_sha256: str = "",
 ) -> str | None:
-    """Guarda la conversión en GCS y devuelve su id (None si no se pudo guardar)."""
+    """Guarda la conversión en GCS y devuelve su id (None si no se pudo guardar).
+
+    Además apunta por_pdf/<sha256 del PDF>.json a esta conversión: así la aplicación de
+    clase en directo (CognitiveAgent), que identifica cada PDF por esa misma huella,
+    encuentra el HTML accesible al subir el mismo PDF."""
     if not GCS_BUCKET:
         return None
     try:
@@ -662,6 +668,7 @@ def _guardar_conversion_gcs(
         meta = json.dumps({
             "id": item_id, "asignatura": asignatura, "nombre_asig": nombre_asig,
             "pdf_nombre": pdf_nombre, "modelo": modelo, "fecha": fecha, "usuario": usuario,
+            "pdf_sha256": pdf_sha256,
         }, ensure_ascii=False)
         bucket = _gcs.Client().bucket(GCS_BUCKET)
         bucket.blob(f"meta/{asignatura}/{item_id}.json").upload_from_string(
@@ -670,6 +677,10 @@ def _guardar_conversion_gcs(
         bucket.blob(f"html/{asignatura}/{item_id}.html").upload_from_string(
             html, content_type="text/html; charset=utf-8"
         )
+        if pdf_sha256:
+            bucket.blob(f"por_pdf/{pdf_sha256}.json").upload_from_string(json.dumps({
+                "asignatura": asignatura, "id": item_id, "fecha": fecha,
+            }), content_type="application/json")
         log.info("Guardado en GCS: %s/%s", asignatura, item_id)
         return item_id
     except Exception as exc:
@@ -720,6 +731,14 @@ async def eliminar_historial(
     try:
         def _eliminar():
             bucket = _gcs.Client().bucket(GCS_BUCKET)
+            meta_blob = bucket.blob(f"meta/{asignatura}/{item_id}.json")
+            huella = ""
+            if meta_blob.exists():
+                huella = json.loads(meta_blob.download_as_text()).get("pdf_sha256", "")
+            if huella:  # si el índice del PDF apunta a esta conversión, deja de hacerlo
+                puntero = bucket.blob(f"por_pdf/{huella}.json")
+                if puntero.exists() and json.loads(puntero.download_as_text()).get("id") == item_id:
+                    puntero.delete()
             for path in [f"meta/{asignatura}/{item_id}.json", f"html/{asignatura}/{item_id}.html"]:
                 blob = bucket.blob(path)
                 if blob.exists():

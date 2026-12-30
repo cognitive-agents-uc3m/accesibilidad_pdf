@@ -118,6 +118,24 @@ Reglas de estructura:
   Nunca omitas el atributo alt (WCAG 1.1.1).
 </imagenes>
 
+<origen>
+Atributos invisibles que indican de qué página del PDF sale cada parte. Los usa la \
+aplicación de clase en directo para enlazar este HTML con cada diapositiva. No cambian \
+lo que se ve ni lo que lee el lector de pantalla, y su número NUNCA aparece en el texto visible.
+- Cada <section> lleva data-diapositivas con las páginas del PDF de las que sale su \
+  contenido, contando desde 1: data-diapositivas="4", data-diapositivas="4-6" si son \
+  seguidas o data-diapositivas="4,7" si no lo son.
+- Si una página aporta contenido a varias <section>, su número aparece en todas ellas. \
+  Ninguna página con contenido se queda sin aparecer en alguna <section>.
+- Cada <figure> lleva data-diapositiva con la página de la que sale y data-figura con su \
+  posición entre los elementos visuales de esa página (imágenes, diagramas, gráficos, \
+  capturas), contando desde 1 en orden de lectura: de arriba abajo y, a la misma altura, \
+  de izquierda a derecha. Ejemplo: la segunda imagen de la página 5 → \
+  <figure data-diapositiva="5" data-figura="2">.
+- Si un <figure> describe varias imágenes de la misma página a la vez, usa \
+  data-figura="2,3" con todas ellas.
+</origen>
+
 <listas>
 - Cualquier conjunto de ítems del mismo tipo (requisitos, ejemplos, pasos, opciones, \
   conceptos con icono) → <ul><li> o <ol><li>. NUNCA <div> o <span> genéricos.

@@ -127,6 +127,9 @@ lo que se ve ni lo que lee el lector de pantalla, y su número NUNCA aparece en 
   seguidas o data-diapositivas="4,7" si no lo son.
 - Si una página aporta contenido a varias <section>, su número aparece en todas ellas. \
   Ninguna página con contenido se queda sin aparecer en alguna <section>.
+- Si una <section> abarca varias páginas, cada bloque dentro de ella (párrafo, lista, \
+  tabla, subsección) lleva data-diapositiva con la página de la que sale: \
+  <p data-diapositiva="6">.
 - Cada <figure> lleva data-diapositiva con la página de la que sale y data-figura con su \
   posición entre los elementos visuales de esa página (imágenes, diagramas, gráficos, \
   capturas), contando desde 1 en orden de lectura: de arriba abajo y, a la misma altura, \

@@ -1,5 +1,16 @@
 <div align="center">
 
+<p align="center">
+  <img src="docs/img/financiacion.jpg"
+       alt="Logotipos del Gobierno de España, del Ministerio de Derechos Sociales, Consumo y Agenda 2030, de la Dirección General de Agenda 2030 y de la Agenda 2030"
+       width="760">
+</p>
+
+Esta publicación ha sido realizada con el apoyo financiero del Ministerio de Derechos Sociales, Consumo y
+Agenda 2030. El contenido de dicha publicación es responsabilidad exclusiva de la entidad
+subvencionada y no refleja necesariamente la opinión del Ministerio de Derechos Sociales, Consumo y
+Agenda 2030
+
 <img src="static/Logo_UC3M.png" alt="Logotipo de la Universidad Carlos III de Madrid" width="160">
 
 # Accesibilidad PDF
@@ -222,9 +233,17 @@ Basado en las técnicas de accesibilidad de **Lourdes Moreno** y **Patricia Faro
 ## Financiación
 
 <p align="center">
-  <img src="docs/img/financiacion.png"
-       alt="Logotipos del Gobierno de España, Ministerio de Derechos Sociales y Agenda 2030, y de la Agenda 2030"
+  <img src="docs/img/financiacion.jpg"
+       alt="Logotipos del Gobierno de España, del Ministerio de Derechos Sociales, Consumo y Agenda 2030, de la Dirección General de Agenda 2030 y de la Agenda 2030"
        width="760">
 </p>
 
-Proyecto realizado con el apoyo del **Ministerio de Derechos Sociales y Agenda 2030** del Gobierno de España.
+Esta publicación ha sido realizada con el apoyo financiero del Ministerio de Derechos Sociales, Consumo y Agenda 2030. El contenido de dicha publicación es responsabilidad exclusiva de la entidad subvencionada y no refleja necesariamente la opinión del Ministerio de Derechos Sociales, Consumo y Agenda 2030.
+
+Proyecto «Agentes cognitivos para una educación accesible e inclusiva en el aula universitaria» (Universidad Carlos III de Madrid, expediente 2025D373).
+
+## Licencia
+
+Copyright 2026 Universidad Carlos III de Madrid.
+
+Este software se distribuye bajo la [Licencia Pública de la Unión Europea, versión 1.2 (EUPL-1.2)](LICENSE). Consulta también el fichero [NOTICE](NOTICE).
